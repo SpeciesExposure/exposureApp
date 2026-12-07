@@ -1853,6 +1853,14 @@ server <- function(input, output, session) {
   # (mean_prop = per-species-year exposed fraction). Threshold-aware; taxon
   # subfilters are NOT applied (sp_trend_df carries no taxonomy) — noted in UI.
   # Memoized per threshold so animation does not recompute each frame.
+  # A plot asked to draw before its panel has a size fails with "figure margins
+  # too large". Wait until the browser reports a usable size.
+  plot_has_size <- function(id) {
+    w <- session$clientData[[paste0("output_", id, "_width")]]
+    h <- session$clientData[[paste0("output_", id, "_height")]]
+    req(isTRUE(w >= 100), isTRUE(h >= 50))
+  }
+
   .trend_ts_memo <- new.env(parent = emptyenv())
   trend_series <- reactive({
     if (is.null(sp_trend_df) || !nrow(sp_trend_df)) return(NULL)
@@ -1871,6 +1879,7 @@ server <- function(input, output, session) {
   })
 
   output$trend_ts <- renderPlot({
+    plot_has_size("trend_ts")
     ts <- trend_series()
     if (is.null(ts) || !nrow(ts)) {
       op <- par(mar = c(0,0,0,0)); on.exit(par(op))
@@ -1996,6 +2005,7 @@ server <- function(input, output, session) {
   # species count restricted to the area; taxon/threshold filters are not applied
   # here (cell_trend_df carries no per-species detail) — caption notes this.
   output$polygon_trend <- renderPlot({
+    plot_has_size("polygon_trend")
     cell_ids <- polygon_cells_rv()
     if (is.null(cell_ids) || !length(cell_ids) || is.null(cell_trend_df)) {
       op <- par(mar = c(0,0,0,0)); on.exit(par(op)); plot.new(); text(0.5,0.5,"No area selected", col="#888"); return(invisible())
@@ -2383,6 +2393,7 @@ server <- function(input, output, session) {
   })
 
   output$cell_trend <- renderPlot({
+    plot_has_size("cell_trend")
     req(input$mode == "hotspot")
     info <- click_info()
     if (is.na(info$cell)) {
@@ -2420,6 +2431,7 @@ server <- function(input, output, session) {
   })
 
   output$species_range_trend <- renderPlot({
+    plot_has_size("species_range_trend")
     req(input$mode == "single")
     sp <- normalize_species_value(input$species)
     req(nzchar(sp))
